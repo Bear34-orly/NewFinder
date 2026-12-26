@@ -9,7 +9,7 @@
 
   const esc = v => { const d = document.createElement('div'); d.textContent = v == null ? '' : String(v); return d.innerHTML; };
   const num = n => (n == null ? 'n/d' : Math.round(n).toLocaleString('fr-FR'));
-  const GROUPS = { scale: 'Taille', performance: 'Performance', rhythm: 'Rythme de publication', style: 'Style (titres et durée)' };
+  const GROUPS = { scale: 'Scale', performance: 'Performance', rhythm: 'Upload Rhythm', style: 'Style (titres et durée)' };
   const LEVELS = { observed: 'Observé', calculated: 'Calculé', inferred: 'Inféré' };
 
   try { CP.code = localStorage.getItem('nf_access_code'); } catch (e) {}
@@ -295,8 +295,8 @@
       '</div>' + notes + '</div>';
   }
 
-  function sourceLabel(s) { return s === 'base' ? 'Base Niche Finder' : s === 'manuel' ? 'Ajouté par toi' : 'Recherche YouTube'; }
-  const PART_LABELS = { size: 'Taille', topics: 'Sujets', duration: 'Durée', frequency: 'Rythme', market: 'Marché' };
+  function sourceLabel(s) { return s === 'base' ? 'Niche Finder DB' : s === 'manuel' ? 'Ajouté par toi' : 'Recherche YouTube'; }
+  const PART_LABELS = { size: 'Scale', topics: 'Sujets', duration: 'Durée', frequency: 'Rythme', market: 'Marché' };
 
   function competitorsView(r) {
     let cards = r.competitors.map(c => {

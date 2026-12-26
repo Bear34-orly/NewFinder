@@ -1,0 +1,9 @@
+# Dépendances lourdes pour le regroupement multi-langues des niches (local / GitHub Actions uniquement).
+# Ne PAS ajouter à requirements.txt afin de garder le serveur web Render léger.
+numpy
+pillow>=10.0
+requests
+scikit-learn>=1.3
+torch>=2.1
+transformers>=4.40
+sentence-transformers>=2.6

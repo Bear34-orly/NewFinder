@@ -26,11 +26,13 @@ from config.face_settings import FACE_TAG_SAME_RATIO
 from config.faceless_signals import DOUBTFUL_RATIO
 from discovery.database import delete_channel, list_all_channels
 from webapp.competition_routes import bp as competition_bp
+from webapp.niche_routes import bp as niches_bp
 
 load_dotenv()
 
 app = Flask(__name__)
 app.register_blueprint(competition_bp)
+app.register_blueprint(niches_bp)
 
 ADMIN_KEY = os.environ.get("ADMIN_KEY")
 

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Niche Finder</title>
 <link rel="stylesheet" href="/static/competition.css?v=1">
+<link rel="stylesheet" href="/static/niches.css?v=1">
 <style>
   /* Couleurs inspirées de YouTube */
   :root {
@@ -218,7 +219,7 @@
   .modal-input { height: 40px; padding: 0 12px; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; font-size: 14px; font-family: inherit; }
   .modal p { margin: 0; color: var(--muted); font-size: 13px; }
 
-  /* ---------- Statistiques ---------- */
+  /* ---------- Stats ---------- */
   .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--gap); margin-bottom: 20px; }
   .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
   .kpi b { display: block; font-size: 24px; }
@@ -311,38 +312,43 @@
 
 <aside class="sidebar" id="sidebar">
   <div class="side-group" data-view="new">
-    <button class="side-item" data-view="new">
+    <button class="side-item active" data-page="niches">
+    <svg viewBox="0 0 24 24"><circle cx="7" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><circle cx="12" cy="17" r="3"/><path d="M9.6 9.5 11 14.2M14.4 9.5 13 14.2M10 8h4"/></svg>
+    <span class="si-label">Niches / Groups</span>
+  </button>
+  <button class="side-item" data-view="new">
       <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16v4M17 18h4"/></svg>
-      <span class="si-label">Nouvelles chaînes</span><span class="si-state"></span>
+      <span class="si-label">New channels</span><span class="si-state"></span>
     </button>
     <div class="sub">
       <button class="sub-item" data-view="new" data-status="proven">Proven</button>
       <button class="sub-item" data-view="new" data-status="watchlist">Watchlist</button>
-      <button class="sub-item" data-view="new" data-status="all">Tout statut</button>
+      <button class="sub-item" data-view="new" data-status="all">All Statuses</button>
     </div>
   </div>
 
   <div class="side-group" data-view="all">
     <button class="side-item" data-view="all">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-      <span class="si-label">Toutes les chaînes</span><span class="si-state"></span>
+      <span class="si-label">All channels</span><span class="si-state"></span>
     </button>
     <div class="sub">
       <button class="sub-item" data-view="all" data-status="proven">Proven</button>
       <button class="sub-item" data-view="all" data-status="watchlist">Watchlist</button>
-      <button class="sub-item" data-view="all" data-status="all">Tout statut</button>
+      <button class="sub-item" data-view="all" data-status="all">All Statuses</button>
     </div>
   </div>
 
   <div class="side-sep"></div>
-
   <button class="side-item" data-page="stats">
     <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-    <span class="si-label">Statistiques</span>
+    <span class="si-label">Stats</span>
   </button>
-  <button class="side-item" data-page="competition">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
-    <span class="si-label">Concurrence</span>
+
+  <div class="side-sep"></div>
+  <button class="side-item" id="global-admin-btn" type="button">
+    <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <span class="si-label" id="global-admin-label">Admin Mode</span>
   </button>
 </aside>
 
@@ -352,13 +358,13 @@
 <main class="container" id="page-channels">
   <section class="toolbar" id="toolbar">
     <div class="field-row">
-      <input type="search" id="search" placeholder="Rechercher une chaîne...">
-      <select id="language"><option value="all">Toutes les langues</option></select>
+      <input type="search" id="search" placeholder="Search a channel...">
+      <select id="language"><option value="all">All languages</option></select>
       <select id="sort">
-        <option value="density_score">Trier par densité</option>
-        <option value="subscriber_count">Trier par abonnés</option>
-        <option value="proven_video_count">Trier par vidéos ≥100K</option>
-        <option value="first_discovered_at">Trier par date de découverte</option>
+        <option value="density_score">Sort by density</option>
+        <option value="subscriber_count">Sort by subscribers</option>
+        <option value="proven_video_count">Trier par videos >=100K</option>
+        <option value="first_discovered_at">Sort by discovery date</option>
       </select>
     </div>
   </section>
@@ -369,6 +375,9 @@
     <button class="icon-btn" id="more-btn">Afficher plus</button>
   </div>
 </main>
+
+<!-- ===================== PAGE NICHES ===================== -->
+<main class="container" id="page-niches" style="display:none"></main>
 
 <!-- ===================== PAGE STATISTIQUES ===================== -->
 <main class="container" id="page-stats" style="display:none">
@@ -383,10 +392,10 @@
 
 <script>
 const PAGE_SIZE = 48;
-let adminKey = null;
+let adminKey = sessionStorage.getItem('nf_admin_token') || null;
 let currentView = 'new';
 let currentStatus = 'all';
-let currentPage = 'channels';
+let currentPage = 'niches';
 let visibleCount = PAGE_SIZE;
 let currentChannels = [];
 let searchTimer = null;
@@ -425,7 +434,7 @@ $('theme-toggle').addEventListener('click', () => {
 $('filters-toggle').addEventListener('click', () => $('toolbar').classList.toggle('open'));
 
 /* ---------- Menu latéral ---------- */
-const STATUS_LABEL = { proven: 'Proven', watchlist: 'Watchlist', all: 'Tout statut' };
+const STATUS_LABEL = { proven: 'Proven', watchlist: 'Watchlist', all: 'All Statuses' };
 const isTouch = () => window.matchMedia('(hover: none)').matches;
 
 function updateSidebar() {
@@ -449,10 +458,12 @@ function closeMenu() {
 function showPage(page) {
   currentPage = page;
   $('page-channels').style.display = page === 'channels' ? '' : 'none';
+  $('page-niches').style.display = page === 'niches' ? '' : 'none';
   $('page-stats').style.display = page === 'stats' ? '' : 'none';
   $('page-competition').style.display = page === 'competition' ? '' : 'none';
   $('filters-toggle').classList.toggle('visible', page === 'channels');
   updateSidebar();
+  if (page === 'niches' && window.nichesOpen) window.nichesOpen();
   if (page === 'stats') loadStats();
   if (page === 'competition' && window.cpOpen) window.cpOpen();
 }
@@ -530,7 +541,7 @@ function showMessage(title, text, withRetry) {
   $('more-wrap').style.display = 'none';
 }
 
-/* ---------- Langues ---------- */
+/* ---------- Languages ---------- */
 const LANGUAGE_NAMES = { en: 'Anglais', es: 'Espagnol', fr: 'Français', de: 'Allemand', ru: 'Russe' };
 async function loadLanguages() {
   try {
@@ -539,7 +550,7 @@ async function loadLanguages() {
     const languages = await res.json();
     const select = $('language');
     const current = select.value;
-    select.innerHTML = '<option value="all">Toutes les langues</option>';
+    select.innerHTML = '<option value="all">All languages</option>';
     languages.forEach(l => {
       const o = document.createElement('option');
       o.value = l;
@@ -547,7 +558,7 @@ async function loadLanguages() {
       select.appendChild(o);
     });
     select.value = languages.includes(current) ? current : 'all';
-  } catch (e) { /* le filtre garde "Toutes les langues" */ }
+  } catch (e) { /* filter keeps "All languages" */ }
 }
 
 /* ---------- Chaînes ---------- */
@@ -583,24 +594,24 @@ function renderCard(c) {
       <div class="tags">
         <span class="tag ${densityClass(score)}">${Math.round(score * 100)}% densité</span>
         ${c.detected_language ? `<span class="tag">${esc(c.detected_language)}</span>` : ''}
-        ${c.face_flag ? `<span class="tag face" title="Visage ? ${esc(c.face_hint || '')}" aria-label="Visage possible"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 15c1 1.2 2.1 1.8 3.5 1.8s2.5-.6 3.5-1.8"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span>` : ''}
+        ${c.face_flag ? `<span class="tag face" title="Face? ${esc(c.face_hint || '')}" aria-label="Possible face"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 15c1 1.2 2.1 1.8 3.5 1.8s2.5-.6 3.5-1.8"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span>` : ''}
       </div>
       <div class="stats">
-        <div class="stat"><b>${c.proven_video_count || 0}</b><span>vidéos ≥100K</span></div>
-        <div class="stat"><b>${c.strong_video_count || 0}</b><span>vidéos fortes</span></div>
-        <div class="stat"><b>${c.total_videos_checked || 0}</b><span>vidéos</span></div>
+        <div class="stat"><b>${c.proven_video_count || 0}</b><span>videos >=100K</span></div>
+        <div class="stat"><b>${c.strong_video_count || 0}</b><span>strong videos</span></div>
+        <div class="stat"><b>${c.total_videos_checked || 0}</b><span>videos</span></div>
       </div>
-      <div class="card-foot">Découverte le ${c.first_discovered_at ? esc(c.first_discovered_at.slice(0, 10)) : '?'}</div>
+      <div class="card-foot">Discovered on ${c.first_discovered_at ? esc(c.first_discovered_at.slice(0, 10)) : '?'}</div>
       <div class="actions">
         <a class="btn-main" href="${esc(c.channel_url)}" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>YouTube
         </a>
-        <button class="btn-danger labeled btn-del" title="Supprimer cette chaîne" aria-label="Supprimer cette chaîne">
-          <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Supprimer
-        </button>
+        ${adminKey ? `<button class="btn-danger labeled btn-del" title="Delete this channel" aria-label="Delete this channel">
+          <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Delete
+        </button>` : ""}
       </div>
     </div>`;
-  el.querySelector('.btn-del').addEventListener('click', () => deleteChannel(c.channel_id, c.channel_title || ''));
+  const delBtn = el.querySelector('.btn-del'); if (delBtn) delBtn.addEventListener('click', () => deleteChannel(c.channel_id, c.channel_title || ''));
   return el;
 }
 
@@ -609,7 +620,7 @@ function renderGrid() {
   grid.innerHTML = '';
 
   if (currentChannels.length === 0) {
-    showMessage('Aucune chaîne', 'Aucune chaîne ne correspond à ces filtres.', false);
+    showMessage('No channels', 'No channels match these filters.', false);
     $('count').textContent = '0 chaîne';
     return;
   }
@@ -656,12 +667,12 @@ function askReason(title, needKey) {
     const ov = document.createElement('div');
     ov.className = 'modal-ov';
     ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
-      <h3>Pourquoi supprimer "${esc(title)}" ?</h3>
+      <h3>Why delete "${esc(title)}"?</h3>
       <p>Elle ne reviendra plus jamais dans la base.</p>
       ${needKey ? '<input type="password" id="admin-input" class="modal-input" placeholder="Mot de passe admin" autocomplete="off">' : ''}
       <button class="icon-btn" data-r="face">Elle a un visage (pas faceless)</button>
       <button class="icon-btn" data-r="topic">Sujet qui ne m'intéresse pas</button>
-      <button class="icon-btn" data-r="">Annuler</button>
+      <button class="icon-btn" data-r="">Cancel</button>
     </div>`;
     ov.addEventListener('click', e => {
       const btn = e.target.closest('button');
@@ -684,7 +695,7 @@ function askReason(title, needKey) {
 async function deleteChannel(channelId, title) {
   const choice = await askReason(title, !adminKey);
   if (!choice) return;
-  adminKey = choice.key;
+  adminKey = choice.key; sessionStorage.setItem('nf_admin_token', adminKey);
 
   try {
     const res = await fetch(`/api/channels/${channelId}?reason=${encodeURIComponent(choice.reason)}`, {
@@ -696,14 +707,14 @@ async function deleteChannel(channelId, title) {
     } else {
       const data = await res.json().catch(() => ({}));
       alert('Erreur : ' + (data.error || 'suppression impossible'));
-      if (res.status === 403) adminKey = null;
+      if (res.status === 403) { adminKey = null; sessionStorage.removeItem('nf_admin_token'); }
     }
   } catch (e) {
     alert('Erreur réseau : suppression impossible.');
   }
 }
 
-/* ---------- Statistiques ---------- */
+/* ---------- Stats ---------- */
 function openLanguage(language) {
   $('language').value = language;
   currentView = 'all';
@@ -756,7 +767,7 @@ async function loadStats() {
       </div>
 
       <div class="panel">
-        <h2>Par langue <span style="color:var(--muted);font-weight:400;font-size:12px">(clique sur une ligne pour voir ses chaînes)</span></h2>
+        <h2>By language <span style="color:var(--muted);font-weight:400;font-size:12px">(clique sur une ligne pour voir ses chaînes)</span></h2>
         <div class="table-wrap">
           <table>
             <thead><tr>
@@ -770,7 +781,7 @@ async function loadStats() {
       </div>
 
       <div class="panel">
-        <h2>Meilleures chaînes par langue <span style="color:var(--muted);font-weight:400;font-size:12px">(par nombre de vidéos ≥100K)</span></h2>
+        <h2>Top channels by language <span style="color:var(--muted);font-weight:400;font-size:12px">(by number of videos >=100K)</span></h2>
         <div class="top-grid">${tops}</div>
       </div>`;
 
@@ -793,9 +804,64 @@ $('more-btn').addEventListener('click', () => { visibleCount += PAGE_SIZE; rende
 
 initTheme();
 updateSidebar();
-loadLanguages().then(loadChannels);
+loadLanguages(); window.addEventListener('DOMContentLoaded', () => showPage('niches'));
 </script>
 <script src="/static/competition.js?v=1"></script>
+<script src="/static/niches.js?v=1"></script>
+
+
+<script>
+(function() {
+  function syncGlobalAdminBtn() {
+    var btn = document.getElementById('global-admin-btn');
+    var lbl = document.getElementById('global-admin-label');
+    if (!btn || !lbl) return;
+    var active = !!(sessionStorage.getItem('nf_admin_token') || '');
+    btn.classList.toggle('active', active);
+    lbl.textContent = active ? 'Admin active' : 'Admin Mode';
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    syncGlobalAdminBtn();
+    var btn = document.getElementById('global-admin-btn');
+    if (!btn) return;
+    btn.addEventListener('click', function() {
+      var current = sessionStorage.getItem('nf_admin_token') || '';
+      if (current) {
+        if (confirm('Disable Admin Mode on this device?')) {
+          sessionStorage.removeItem('nf_admin_token');
+          if (typeof adminKey !== 'undefined') adminKey = null;
+          syncGlobalAdminBtn();
+          if (typeof renderGrid === 'function') renderGrid();
+          if (typeof window.nichesOpen === 'function') window.nichesOpen();
+        }
+      } else {
+        var key = prompt('Enter your Admin Key:');
+        if (key && key.trim()) {
+          sessionStorage.setItem('nf_admin_token', key.trim());
+          if (typeof adminKey !== 'undefined') adminKey = key.trim();
+          syncGlobalAdminBtn();
+          if (typeof renderGrid === 'function') renderGrid();
+          if (typeof window.nichesOpen === 'function') window.nichesOpen();
+        }
+      }
+    });
+  });
+})();
+</script>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var activeNicheBtn = document.querySelector('.side-item.active[data-page="niches"]');
+  if (activeNicheBtn) {
+    if (typeof window.nichesOpen === 'function') {
+      window.nichesOpen();
+    } else {
+      activeNicheBtn.click();
+    }
+  }
+});
+</script>
 
 </body>
 </html>
