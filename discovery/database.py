@@ -803,8 +803,9 @@ def replace_niche_clusters(mode: str, clusters: list[dict], window_days: int,
         with conn.cursor() as cur:
             cur.execute("SELECT cluster_id FROM niche_clusters WHERE mode = %s AND is_hidden = TRUE", (mode,))
             hidden_ids = {r[0] for r in cur.fetchall()}
-            cur.execute("DELETE FROM niche_cluster_members WHERE mode = %s", (mode,))
-            cur.execute("DELETE FROM niche_clusters WHERE mode = %s", (mode,))
+            if window_days > 1:
+                cur.execute("DELETE FROM niche_cluster_members WHERE mode = %s", (mode,))
+                cur.execute("DELETE FROM niche_clusters WHERE mode = %s", (mode,))
 
             cluster_rows = [
                 (
@@ -833,6 +834,28 @@ def replace_niche_clusters(mode: str, clusters: list[dict], window_days: int,
                         median_subscribers, avg_density, named_by, is_isolated,
                         is_hidden, month, window_days, status_filter, updated_at
                     ) VALUES %s
+                    ON CONFLICT (cluster_id) DO UPDATE SET
+                        mode = EXCLUDED.mode,
+                        name = EXCLUDED.name,
+                        niche_label = EXCLUDED.niche_label,
+                        format_label = EXCLUDED.format_label,
+                        summary = EXCLUDED.summary,
+                        title_formula = EXCLUDED.title_formula,
+                        thumbnail_style = EXCLUDED.thumbnail_style,
+                        active_languages = EXCLUDED.active_languages,
+                        missing_languages = EXCLUDED.missing_languages,
+                        opportunity_score = EXCLUDED.opportunity_score,
+                        channel_count = EXCLUDED.channel_count,
+                        proven_count = EXCLUDED.proven_count,
+                        total_strong_views = EXCLUDED.total_strong_views,
+                        median_subscribers = EXCLUDED.median_subscribers,
+                        avg_density = EXCLUDED.avg_density,
+                        named_by = EXCLUDED.named_by,
+                        is_isolated = EXCLUDED.is_isolated,
+                        month = EXCLUDED.month,
+                        window_days = EXCLUDED.window_days,
+                        status_filter = EXCLUDED.status_filter,
+                        updated_at = EXCLUDED.updated_at
                     """,
                     cluster_rows,
                     page_size=200,
@@ -856,6 +879,10 @@ def replace_niche_clusters(mode: str, clusters: list[dict], window_days: int,
                         mode, cluster_id, channel_id, similarity_to_center,
                         is_outlier_hint, outlier_reason
                     ) VALUES %s
+                    ON CONFLICT (mode, cluster_id, channel_id) DO UPDATE SET
+                        similarity_to_center = EXCLUDED.similarity_to_center,
+                        is_outlier_hint = EXCLUDED.is_outlier_hint,
+                        outlier_reason = EXCLUDED.outlier_reason
                     """,
                     member_rows,
                     page_size=500,
