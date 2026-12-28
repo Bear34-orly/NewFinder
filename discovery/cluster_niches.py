@@ -435,6 +435,13 @@ def run(modes: list[str], days: int, status: str, use_llm: bool, dry_run: bool,
         max_titles=cfg.MAX_TITLES_PER_CHANNEL,
         max_videos=cfg.MAX_THUMBNAILS_PER_CHANNEL,
     )
+    if days == 1:
+        from datetime import datetime, timezone
+        today_str = datetime.now(timezone.utc).date().isoformat()
+        channels = [
+            c for c in channels
+            if str(c.get("first_discovered_at") or "").startswith(today_str)
+        ]
     if limit is not None and limit > 0:
         channels = channels[:limit]
     print(f"Chaînes chargées : {len(channels)}" + (f" (limité à {limit})" if limit else ""))

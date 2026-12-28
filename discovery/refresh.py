@@ -129,8 +129,14 @@ def compute_stats(info: dict, videos: list, old_subscribers) -> dict | None:
     }
 
 
-def refresh(max_channels: int | None = None) -> dict:
+def refresh(max_channels: int | None = None, scope: str = "all") -> dict:
     refs = list_channel_refs()
+    if scope == "new_channels":
+        refs = [
+            r for r in refs
+            if (r.get("category") or r.get("market") or "").lower().strip() in ("new_channels", "new channels")
+        ]
+        print(f"Filtre actif : --scope new_channels ({len(refs)} chaîne(s) retenue(s)).")
     if max_channels:
         refs = refs[:max_channels]
     print(f"{len(refs)} chaîne(s) à rafraîchir.\n")
@@ -189,10 +195,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Met à jour les compteurs des chaînes déjà enregistrées.")
     parser.add_argument("--max", type=int, default=None,
                         help="Nombre maximum de chaînes à traiter (les plus anciennement vérifiées d'abord).")
+    parser.add_argument("--scope", choices=["all", "new_channels"], default="all",
+                        help="Périmètre : 'all' (toutes les chaînes, ex. dimanche) ou 'new_channels' (tous les 3 jours).")
     args = parser.parse_args()
 
     if not has_keys():
         raise SystemExit("Aucune clé API trouvée : renseigne YOUTUBE_API_KEYS dans .env.")
 
     print(f"{key_count()} clé(s) API chargée(s).")
-    refresh(args.max)
+    refresh(args.max, scope=args.scope)

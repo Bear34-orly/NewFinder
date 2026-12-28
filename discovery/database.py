@@ -281,7 +281,7 @@ def save_validated_channels(channels: list[dict], market: str):
                     last_checked_at, query_source,
                     face_ratio, same_face_ratio, face_text_ratio, face_checked_at
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                          %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                          %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (channel_id) DO UPDATE SET
                     face_ratio = COALESCE(EXCLUDED.face_ratio, channels.face_ratio),
                     same_face_ratio = COALESCE(EXCLUDED.same_face_ratio, channels.same_face_ratio),

@@ -1,9 +1,12 @@
 # Robot quotidien du radar (GitHub Actions)
 #
 # Chaque jour, vers 14h00 (heure de l'Inde), une fois les clés YouTube remises à zéro :
-#   1. le radar, dans la langue du jour (en, es, fr, de, ru à tour de rôle)
-#   2. le refresh des compteurs de chaînes, tous les 3 jours
-# Il n'y a plus de marchés ni de mots-clés.
+#   - Lundi -> Samedi :
+#       1. le radar, dans la langue du jour (en, es, fr, de, ru à tour de rôle)
+#       2. le refresh des "new channels" uniquement, tous les 3 jours
+#       3. le regroupement des niches (uniquement les chaînes trouvées et enregistrées le jour même)
+#   - Dimanche :
+#       1. uniquement le refresh complet de TOUTES les chaînes de la base de données
 #
 # Secrets à créer dans GitHub (Settings > Secrets and variables > Actions) :
 #   DATABASE_URL        adresse de la base Supabase (utilise l'adresse "pooler")
@@ -26,10 +29,10 @@ on:
         type: string
         default: "15000"
       refresh:
-        description: "Refresh des compteurs"
+        description: "Refresh des compteurs (auto = new channels tous les 3j, tout le dimanche)"
         type: choice
         default: auto
-        options: [auto, oui, non]
+        options: [auto, oui_new_channels, oui_all, non]
       cluster_niches:
         description: "Regrouper les niches (Couches 1+2+3)"
         type: choice
@@ -98,48 +101,77 @@ jobs:
       - name: Choisir la langue du jour et le rythme
         run: |
           DAY=$(( $(date -u +%s) / 86400 ))
+          DOW=$(date -u +%u)   # 1 = lundi ... 7 = dimanche
+
           LANGS=(en es fr de ru)
           AUTO_LANG=${LANGS[$(( DAY % 5 ))]}
           CHOSEN="${{ inputs.language }}"
           if [ -z "$CHOSEN" ] || [ "$CHOSEN" = "auto" ]; then CHOSEN="$AUTO_LANG"; fi
           echo "LANGUE_DU_JOUR=$CHOSEN" >> "$GITHUB_ENV"
 
-          REFRESH="${{ inputs.refresh }}"
-          if [ -z "$REFRESH" ] || [ "$REFRESH" = "auto" ]; then
-            if [ $(( DAY % 3 )) -eq 0 ]; then REFRESH=oui; else REFRESH=non; fi
-          fi
-          echo "FAIRE_REFRESH=$REFRESH" >> "$GITHUB_ENV"
+          # Par défaut :
+          #   - Dimanche (DOW=7) : UNIQUEMENT refresh complet (all)
+          #   - Lun -> Sam : radar + cluster (jour même) + refresh "new_channels" tous les 3 jours
+          REFRESH_INPUT="${{ inputs.refresh }}"
+          CLUSTER_INPUT="${{ inputs.cluster_niches }}"
+          BUDGET_INPUT="${{ inputs.radar_budget }}"
 
-          CLUSTER="${{ inputs.cluster_niches }}"
-          if [ -z "$CLUSTER" ] || [ "$CLUSTER" = "auto" ]; then CLUSTER=oui; fi
-          echo "FAIRE_CLUSTER=$CLUSTER" >> "$GITHUB_ENV"
-          echo "Langue du jour : $CHOSEN | refresh : $REFRESH | niches : $CLUSTER"
+          if [ "$DOW" -eq 7 ]; then
+            FAIRE_RADAR="non"
+            FAIRE_CLUSTER="non"
+            FAIRE_REFRESH="oui"
+            REFRESH_SCOPE="all"
+          else
+            FAIRE_RADAR="oui"
+            FAIRE_CLUSTER="oui"
+            if [ $(( DAY % 3 )) -eq 0 ]; then
+              FAIRE_REFRESH="oui"
+              REFRESH_SCOPE="new_channels"
+            else
+              FAIRE_REFRESH="non"
+              REFRESH_SCOPE="none"
+            fi
+          fi
+
+          # Surcharges si lancement manuel (workflow_dispatch)
+          if [ "$BUDGET_INPUT" = "0" ]; then FAIRE_RADAR="non"; fi
+          if [ "$REFRESH_INPUT" = "oui_new_channels" ]; then FAIRE_REFRESH="oui"; REFRESH_SCOPE="new_channels"; fi
+          if [ "$REFRESH_INPUT" = "oui_all" ]; then FAIRE_REFRESH="oui"; REFRESH_SCOPE="all"; fi
+          if [ "$REFRESH_INPUT" = "non" ]; then FAIRE_REFRESH="non"; REFRESH_SCOPE="none"; fi
+          if [ "$CLUSTER_INPUT" = "oui" ]; then FAIRE_CLUSTER="oui"; fi
+          if [ "$CLUSTER_INPUT" = "non" ]; then FAIRE_CLUSTER="non"; fi
+
+          echo "FAIRE_RADAR=$FAIRE_RADAR" >> "$GITHUB_ENV"
+          echo "FAIRE_REFRESH=$FAIRE_REFRESH" >> "$GITHUB_ENV"
+          echo "REFRESH_SCOPE=$REFRESH_SCOPE" >> "$GITHUB_ENV"
+          echo "FAIRE_CLUSTER=$FAIRE_CLUSTER" >> "$GITHUB_ENV"
+          echo "Jour semaine (1=lun,7=dim) : $DOW | Langue : $CHOSEN | radar : $FAIRE_RADAR | refresh : $FAIRE_REFRESH ($REFRESH_SCOPE) | niches : $FAIRE_CLUSTER"
 
       - name: Radar
         id: radar
+        if: ${{ !cancelled() && env.FAIRE_RADAR == 'oui' }}
         continue-on-error: true
         run: |
           BUDGET="${{ inputs.radar_budget }}"
           if [ -z "$BUDGET" ]; then BUDGET=15000; fi
-          if [ "$BUDGET" = "0" ]; then echo "Radar désactivé pour ce lancement."; exit 0; fi
           python -m discovery.radar --language "$LANGUE_DU_JOUR" --budget "$BUDGET"
 
       - name: Refresh des compteurs de chaînes
         id: refresh
         if: ${{ !cancelled() && env.FAIRE_REFRESH == 'oui' }}
         continue-on-error: true
-        run: python -m discovery.refresh
+        run: python -m discovery.refresh --scope "$REFRESH_SCOPE"
 
-      - name: Regrouper les niches (Couches 1 + 2 + 3)
+      - name: Regrouper les niches (chaînes du jour uniquement)
         id: cluster
         if: ${{ !cancelled() && env.FAIRE_CLUSTER == 'oui' }}
         continue-on-error: true
         run: |
           if [ -f requirements-clustering.txt ]; then pip install -r requirements-clustering.txt; fi
-          python -m discovery.cluster_niches --mode all
+          python -m discovery.cluster_niches --mode all --days 1
 
       - name: État de la carte du radar
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.FAIRE_RADAR == 'oui' }}
         continue-on-error: true
         run: python -m discovery.radar --status --language "$LANGUE_DU_JOUR"
 
