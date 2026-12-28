@@ -834,7 +834,7 @@ def replace_niche_clusters(mode: str, clusters: list[dict], window_days: int,
                         median_subscribers, avg_density, named_by, is_isolated,
                         is_hidden, month, window_days, status_filter, updated_at
                     ) VALUES %s
-                    ON CONFLICT (cluster_id) DO UPDATE SET
+                    ON CONFLICT (mode, cluster_id) DO UPDATE SET
                         mode = EXCLUDED.mode,
                         name = EXCLUDED.name,
                         niche_label = EXCLUDED.niche_label,
