@@ -879,10 +879,7 @@ def replace_niche_clusters(mode: str, clusters: list[dict], window_days: int,
                         mode, cluster_id, channel_id, similarity_to_center,
                         is_outlier_hint, outlier_reason
                     ) VALUES %s
-                    ON CONFLICT (mode, cluster_id, channel_id) DO UPDATE SET
-                        similarity_to_center = EXCLUDED.similarity_to_center,
-                        is_outlier_hint = EXCLUDED.is_outlier_hint,
-                        outlier_reason = EXCLUDED.outlier_reason
+                    ON CONFLICT DO NOTHING
                     """,
                     member_rows,
                     page_size=500,
