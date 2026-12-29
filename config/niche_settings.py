@@ -70,7 +70,7 @@ CLUSTERING_MODES = {
             "vision_niche": 0.25,
             "vision_format": 0.20,
         },
-        "threshold": 0.72,          # similarité cosinus minimale moyenne pour fusionner 2 groupes
+        "threshold": 0.78,          # similarité cosinus minimale moyenne pour fusionner 2 groupes
         "threshold_local_only": 0.70,  # seuil quand aucune fiche Vision n'est disponible
     },
     "format_only": {
