@@ -168,7 +168,7 @@ jobs:
         continue-on-error: true
         run: |
           if [ -f requirements-clustering.txt ]; then pip install -r requirements-clustering.txt; fi
-          python -m discovery.cluster_niches --mode all --days 1
+          python -m discovery.cluster_niches --mode format_only --days 1 --threshold 0.78 --incremental
 
       - name: État de la carte du radar
         if: ${{ !cancelled() && env.FAIRE_RADAR == 'oui' }}

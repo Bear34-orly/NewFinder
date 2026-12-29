@@ -423,7 +423,7 @@ def build_clusters_for_mode(mode: str, channels: list[dict], embeddings: dict[st
 
 def run(modes: list[str], days: int, status: str, use_llm: bool, dry_run: bool,
         threshold: float | None, max_vision: int, force_embed: bool,
-        force_vision: bool, export_path: str | None, limit: int | None = None, lang: str | None = None) -> None:
+        force_vision: bool, export_path: str | None, limit: int | None = None, lang: str | None = None, incremental: bool = False) -> None:
     from discovery import database as db
     from discovery.niche_embeddings import LocalEmbedder, ensure_layer1_embeddings
     from discovery.vision_profiler import ensure_layer2_profiles, resolve_llm_config
@@ -445,8 +445,9 @@ def run(modes: list[str], days: int, status: str, use_llm: bool, dry_run: bool,
     if limit is not None and limit > 0:
         channels = channels[:limit]
     print(f"Chaînes chargées : {len(channels)}" + (f" (limité à {limit})" if limit else ""))
-    if len(channels) < 2:
-        print("Pas assez de chaînes pour former des groupes (minimum 2).")
+    min_needed = 1 if incremental else 2
+    if len(channels) < min_needed:
+        print(f"Pas assez de cha?nes pour former des groupes (minimum {min_needed}).")
         return
 
     cached = db.get_channel_embeddings([c["channel_id"] for c in channels])
@@ -474,11 +475,19 @@ def run(modes: list[str], days: int, status: str, use_llm: bool, dry_run: bool,
     # Couche 3 : clustering multi-vues + nommage & contrôle qualité
     all_output = {}
     for mode in modes:
-        clusters = build_clusters_for_mode(
-            mode, channels, cached,
-            llm_config=llm_config,
-            threshold_override=threshold,
-        )
+        if incremental:
+            clusters = assign_incremental_for_mode(
+                mode, channels, cached,
+                db=db,
+                llm_config=llm_config,
+                threshold_override=threshold,
+            )
+        else:
+            clusters = build_clusters_for_mode(
+                mode, channels, cached,
+                llm_config=llm_config,
+                threshold_override=threshold,
+            )
         # Retire le champ interne de preview avant sauvegarde/export
         clean_clusters = [{k: v for k, v in cl.items() if not k.startswith("_")} for cl in clusters]
         all_output[mode] = clean_clusters
@@ -494,6 +503,97 @@ def run(modes: list[str], days: int, status: str, use_llm: bool, dry_run: bool,
         with open(export_path, "w", encoding="utf-8") as f:
             json.dump(all_output, f, ensure_ascii=False, indent=2)
         print(f"Export JSON écrit : {export_path}")
+
+
+
+
+def assign_incremental_for_mode(
+    mode: str,
+    new_channels: list[dict],
+    cached_new: dict[str, dict],
+    db,
+    llm_config: dict | None = None,
+    threshold_override: float | None = None,
+) -> list[dict]:
+    """Charge les groupes existants sans les re-m?langer et range uniquement new_channels."""
+    mode_cfg = cfg.CLUSTERING_MODES[mode]
+    threshold = threshold_override if threshold_override is not None else mode_cfg.get("threshold", 0.78)
+    weights = mode_cfg.get("weights", {"thumb": 0.55, "vision_format": 0.45})
+
+    existing = db.list_niche_clusters(mode=mode, include_isolated=False) or []
+    existing_cids = set()
+    for cl in existing:
+        for cid in cl.get("channel_ids") or []:
+            existing_cids.add(cid)
+
+    # Embeddings des cha?nes d?j? rang?es (lecture seule)
+    cached_all = dict(cached_new)
+    if existing_cids:
+        cached_all.update(db.get_channel_embeddings(list(existing_cids)))
+
+    # ?viter de r?-assigner une cha?ne d?j? pr?sente dans un des 177 groupes
+    unseen_new = [c for c in new_channels if c["channel_id"] not in existing_cids]
+    print(f"  [INCREMENTAL {mode}] {len(existing)} groupes existants charg?s | {len(unseen_new)} nouvelles cha?nes ? ranger (seuil={threshold})")
+
+    if not unseen_new:
+        return existing
+
+    # Pr?parer les groupes existants sous forme modifiable en m?moire
+    clusters_by_id = {}
+    for cl in existing:
+        cl_copy = dict(cl)
+        cl_copy["channel_ids"] = list(cl.get("channel_ids") or [])
+        clusters_by_id[cl_copy["cluster_id"]] = cl_copy
+
+    leftovers = []
+    assigned_count = 0
+
+    for ch in unseen_new:
+        cid = ch["channel_id"]
+        best_cl_id = None
+        best_sim = -1.0
+
+        for cl_id, cl in clusters_by_id.items():
+            members = cl["channel_ids"]
+            if not members:
+                continue
+            pair_ids = [cid] + members
+            sim_mat = build_similarity_matrix(pair_ids, cached_all, weights=weights)
+            # Similarit? moyenne entre la nouvelle cha?ne (index 0) et les membres du groupe
+            mean_sim = float(np.mean(sim_mat[0, 1:]))
+            if mean_sim > best_sim:
+                best_sim = mean_sim
+                best_cl_id = cl_id
+
+        if best_cl_id is not None and best_sim >= threshold:
+            clusters_by_id[best_cl_id]["channel_ids"].append(cid)
+            clusters_by_id[best_cl_id]["channel_count"] = len(clusters_by_id[best_cl_id]["channel_ids"])
+            assigned_count += 1
+        else:
+            leftovers.append(ch)
+
+    print(f"  [INCREMENTAL {mode}] {assigned_count} cha?ne(s) ajout?e(s) aux groupes existants | {len(leftovers)} restante(s).")
+
+    final_clusters = list(clusters_by_id.values())
+
+    # Pour les cha?nes restantes : si >= 2 se ressemblent, on cr?e de nouveaux groupes nomm?s par Gemini
+    if len(leftovers) >= 2:
+        new_clusters = build_clusters_for_mode(
+            mode, leftovers, cached_new,
+            llm_config=llm_config,
+            threshold_override=threshold,
+        )
+        final_clusters.extend(new_clusters)
+    elif len(leftovers) == 1:
+        # 1 seule cha?ne isol?e : on passe par build_clusters_for_mode pour respecter le format DB
+        iso_clusters = build_clusters_for_mode(
+            mode, leftovers, cached_new,
+            llm_config=None,
+            threshold_override=threshold,
+        )
+        final_clusters.extend(iso_clusters)
+
+    return final_clusters
 
 
 if __name__ == "__main__":
@@ -516,6 +616,7 @@ if __name__ == "__main__":
     parser.add_argument("--dry-run", action="store_true", help="afficher sans enregistrer les groupes en base")
     parser.add_argument("--limit", type=int, default=None, help="limiter aux N chaînes les plus récentes (pour test rapide)")
     parser.add_argument("--export", default=None, help="exporter les groupes en JSON vers ce chemin")
+    parser.add_argument("--incremental", action="store_true", help="charger les groupes existants et ranger uniquement les nouvelles cha?nes")
     args = parser.parse_args()
 
     selected_modes = list(cfg.CLUSTERING_MODES.keys()) if args.mode == "all" else [args.mode]
@@ -531,4 +632,5 @@ if __name__ == "__main__":
         force_vision=args.force_vision,
         export_path=args.export,
         limit=args.limit,
+        incremental=args.incremental,
     )
